@@ -304,7 +304,10 @@ function GoogleCalendarContent() {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 30_000);
+    // Keep an early render on the scheduled day until the wall clock catches up.
+    const timer = setInterval(() => {
+      setNow(previous => new Date(Math.max(previous.getTime(), Date.now())));
+    }, 30_000);
     return () => clearInterval(timer);
   }, []);
 
@@ -374,6 +377,14 @@ function GoogleCalendarContent() {
 
       if (!hasReceivedCalendarData.current) {
         setLoading(true);
+      }
+
+      if (event.data.type === "INIT") {
+        const displayAt = event.data.data?.meta?.displayAt;
+        const scheduled = typeof displayAt === "string" ? Date.parse(displayAt) : NaN;
+        const current = Date.now();
+        // The worker prepares frames up to 25 minutes ahead. Ignore stale or unrelated dates.
+        setNow(new Date(scheduled > current && scheduled <= current + 30 * 60_000 ? scheduled : current));
       }
 
       hasReceivedCalendarData.current = true;
